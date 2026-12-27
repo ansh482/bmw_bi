@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BMW Intelligence Hub — BI Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Barlow:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#06060e;--surf:#0c0c1e;--surf2:#11112a;--surf3:#181836;
+  --bd:#1a1a38;--bd2:#242452;
+  --accent:#1c69d4;--acl:#4a90e2;--glow:rgba(28,105,212,.12);
+  --white:#e2e2f2;--silver:#9090b8;--dim:#484878;
+  --ok:#00d49c;--warn:#f0a030;--danger:#e84060;--purple:#7060e0;
+  --fhd:'Rajdhani',sans-serif;--fbd:'Barlow',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--white);font-family:var(--fbd);font-size:13.5px;display:flex;flex-direction:column}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-thumb{background:var(--bd2);border-radius:4px}
+
+@media print{
+  header,aside,.input-area,#upload-zone,#schema-bar,#kpi-row,#loading,.no-print{display:none!important}
+  .body{display:block}
+  main{overflow:visible;height:auto;padding:0}
+  .dash-section{page-break-inside:avoid;margin-bottom:20px}
+  .chart-grid{display:grid!important;grid-template-columns:1fr 1fr!important}
+  body{background:#fff!important;color:#111!important}
+  .dash-card{background:#f9f9f9!important;border:1px solid #ddd!important}
+  .card-title,.dash-title{color:#111!important}
+  .insight{background:#f0f4ff!important;color:#333!important;border-left:3px solid #1c69d4!important}
+  .followup-strip{display:none!important}
+  canvas{max-height:220px}
+}
+
+/* HEADER */
+header{display:flex;align-items:center;padding:0 20px;height:52px;background:var(--surf);border-bottom:1px solid var(--bd);flex-shrink:0;gap:12px}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-ring{width:36px;height:36px;border-radius:50%;border:2px solid var(--accent);background:var(--glow);display:flex;align-items:center;justify-content:center;font-family:var(--fhd);font-size:9px;font-weight:700;letter-spacing:.5px;color:var(--acl)}
+.logo-name{font-family:var(--fhd);font-size:20px;font-weight:700;letter-spacing:3px}
+.logo-name span{color:var(--acl)}
+.hd{width:1px;height:18px;background:var(--bd2)}
+.hdr-sub{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--dim)}
+.hdr-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.status{display:flex;align-items:center;gap:5px;font-size:10px;font-weight:600;letter-spacing:1px;color:var(--silver)}
+.sdot{width:6px;height:6px;border-radius:50%;background:var(--dim);transition:background .3s}
+.sdot.live{background:var(--ok);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.btn-hdr{padding:5px 13px;background:transparent;border:1px solid var(--bd2);border-radius:5px;color:var(--silver);font-size:10px;font-family:var(--fbd);cursor:pointer;letter-spacing:1.5px;text-transform:uppercase;transition:all .2s}
+.btn-hdr:hover{border-color:var(--acl);color:var(--acl)}
+.btn-pdf{border-color:rgba(0,212,156,.4)!important;color:var(--ok)!important}
+.btn-pdf:hover{background:rgba(0,212,156,.08)!important}
+.btn-reset:hover{border-color:var(--danger)!important;color:var(--danger)!important}
+
+/* LAYOUT */
+.body{display:flex;flex:1;overflow:hidden}
+
+/* SIDEBAR */
+aside{width:280px;flex-shrink:0;background:var(--surf);border-right:1px solid var(--bd);display:flex;flex-direction:column;overflow:hidden}
+.sb-sec{padding:11px 13px;border-bottom:1px solid var(--bd)}
+.sb-lbl{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--dim);font-weight:700;margin-bottom:7px}
+.qqs{display:flex;flex-direction:column;gap:4px}
+.qq{padding:7px 10px;background:var(--surf2);border:1px solid var(--bd);border-radius:6px;font-size:11.5px;color:var(--silver);cursor:pointer;transition:all .18s;text-align:left;font-family:var(--fbd);line-height:1.4}
+.qq:hover{border-color:var(--accent);color:var(--white);background:var(--glow)}
+.chat-scroll{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:6px}
+.cm{padding:9px 11px;border-radius:7px;font-size:11.5px;line-height:1.6;animation:up .3s ease}
+@keyframes up{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.cm.user{background:var(--glow);border:1px solid rgba(28,105,212,.3);margin-left:16px}
+.cm.ai{background:var(--surf2);border:1px solid var(--bd);margin-right:16px;color:var(--silver)}
+.cm.err{background:rgba(232,64,96,.08);border:1px solid rgba(232,64,96,.35);color:#e84060}
+.cm-lbl{font-size:8px;letter-spacing:2px;text-transform:uppercase;font-weight:700;margin-bottom:4px}
+.cm.user .cm-lbl{color:var(--acl)}
+.cm.ai .cm-lbl{color:var(--dim)}
+.cm.err .cm-lbl{color:#e84060}
+.input-area{padding:11px 12px;border-top:1px solid var(--bd)}
+.iw{display:flex;gap:7px}
+textarea{flex:1;background:var(--surf2);border:1px solid var(--bd2);border-radius:7px;padding:8px 11px;color:var(--white);font-family:var(--fbd);font-size:12.5px;resize:none;height:66px;outline:none;transition:border-color .2s}
+textarea:focus{border-color:var(--accent)}
+textarea::placeholder{color:var(--dim)}
+.send{align-self:flex-end;width:36px;height:36px;border-radius:7px;background:var(--accent);border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;flex-shrink:0}
+.send:hover{background:var(--acl)}
+.send:active{transform:scale(.92)}
+.send:disabled{background:var(--bd2);cursor:not-allowed}
+.send svg{width:15px;height:15px;fill:white}
+.hint{font-size:10px;color:var(--dim);margin-top:4px}
+
+/* MAIN */
+main{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+
+/* UPLOAD */
+#upload-zone{border:2px dashed var(--bd2);border-radius:12px;padding:50px 20px;display:flex;flex-direction:column;align-items:center;gap:12px;transition:all .25s;cursor:pointer;text-align:center}
+#upload-zone.drag{border-color:var(--accent);background:var(--glow)}
+#upload-zone.hidden{display:none!important}
+.uz-icon{font-size:44px;opacity:.2}
+.uz-title{font-family:var(--fhd);font-size:21px;font-weight:700;letter-spacing:2px;color:var(--silver)}
+.uz-sub{font-size:12px;color:var(--dim);max-width:360px;line-height:1.7}
+.uz-btn{margin-top:4px;padding:9px 24px;background:var(--accent);border:none;border-radius:7px;color:white;font-family:var(--fbd);font-size:12px;font-weight:600;letter-spacing:1px;cursor:pointer;transition:background .2s}
+.uz-btn:hover{background:var(--acl)}
+#file-input{display:none}
+
+/* SCHEMA BAR */
+#schema-bar{display:none;flex-wrap:wrap;gap:5px;align-items:center;padding:9px 13px;background:var(--surf);border:1px solid var(--bd);border-radius:9px}
+#schema-bar.vis{display:flex}
+.sch-lbl{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--dim);font-weight:700;margin-right:4px}
+.stag{padding:2px 8px;background:var(--surf2);border:1px solid var(--bd2);border-radius:4px;font-size:10.5px;color:var(--silver)}
+.stag.tbl{border-color:rgba(28,105,212,.4);color:var(--acl);font-weight:600}
+
+/* KPI ROW */
+#kpi-row{display:none;grid-template-columns:repeat(4,1fr);gap:10px}
+#kpi-row.vis{display:grid}
+.kpi{background:var(--surf);border:1px solid var(--bd);border-radius:9px;padding:13px 15px;position:relative;overflow:hidden}
+.kpi::after{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--accent)}
+.kpi:nth-child(2)::after{background:var(--ok)}
+.kpi:nth-child(3)::after{background:var(--warn)}
+.kpi:nth-child(4)::after{background:var(--purple)}
+.kpi-lbl{font-size:9px;color:var(--dim);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:5px}
+.kpi-val{font-family:var(--fhd);font-size:24px;font-weight:700;line-height:1;margin-bottom:2px}
+.kpi-sub{font-size:10.5px;color:var(--silver)}
+
+/* LOADING */
+#loading{display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:48px 0}
+#loading.on{display:flex}
+.spin{width:36px;height:36px;border:3px solid var(--bd2);border-top-color:var(--accent);border-radius:50%;animation:spin .75s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.load-txt{font-size:11px;color:var(--silver);letter-spacing:2px;text-transform:uppercase}
+.load-steps{display:flex;flex-direction:column;align-items:center;gap:3px;margin-top:4px}
+.ls{font-size:11px;color:var(--dim);transition:color .3s}
+.ls.active{color:var(--acl)}
+
+/* WELCOME */
+#welcome{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:40px 0;text-align:center}
+#welcome.hidden{display:none}
+.w-icon{font-size:42px;opacity:.18}
+.w-title{font-family:var(--fhd);font-size:20px;font-weight:700;letter-spacing:3px;color:var(--silver)}
+.w-sub{font-size:12px;color:var(--dim);max-width:380px;line-height:1.7}
+
+/* DASHBOARD */
+.dash-section{animation:up .4s ease}
+.dash-header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--surf);border:1px solid var(--bd);border-radius:10px 10px 0 0;border-bottom:2px solid var(--accent)}
+.dash-title{font-family:var(--fhd);font-size:17px;font-weight:700;letter-spacing:1px}
+.dash-meta{font-size:10px;color:var(--dim);margin-top:2px;letter-spacing:.5px}
+.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--bd);border:1px solid var(--bd);border-radius:0 0 10px 10px;overflow:hidden}
+.chart-grid.single{grid-template-columns:1fr}
+.chart-grid.triple .dash-card:last-child{grid-column:1/-1}
+
+/* CARDS */
+.dash-card{background:var(--surf2);display:flex;flex-direction:column}
+.card-hd{padding:10px 14px;border-bottom:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between}
+.card-title{font-family:var(--fhd);font-size:13px;font-weight:600;letter-spacing:.5px}
+.card-badge{font-size:8px;letter-spacing:1.5px;text-transform:uppercase;font-weight:700;color:var(--acl);background:var(--glow);border:1px solid rgba(28,105,212,.2);padding:2px 7px;border-radius:4px}
+.card-body{padding:14px;flex:1;display:flex;flex-direction:column}
+.chart-wrap{position:relative;height:230px}
+.insight{margin-top:11px;padding:9px 12px;background:var(--surf3);border-left:3px solid var(--accent);border-radius:0 5px 5px 0;font-size:11.5px;color:var(--silver);line-height:1.6}
+.kpi-big{padding:36px 20px;text-align:center;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.kpi-big-val{font-family:var(--fhd);font-size:58px;font-weight:700;color:var(--acl);line-height:1}
+.kpi-big-lbl{font-size:12px;color:var(--silver);margin-top:8px;letter-spacing:1px}
+.tbl-wrap{overflow:auto;max-height:230px}
+table.dtable{width:100%;border-collapse:collapse;font-size:11px}
+table.dtable th{padding:6px 10px;background:var(--surf3);border:1px solid var(--bd);font-family:var(--fhd);font-size:9px;letter-spacing:1px;text-transform:uppercase;color:var(--silver);text-align:left;position:sticky;top:0}
+table.dtable td{padding:6px 10px;border:1px solid var(--bd);color:var(--silver)}
+table.dtable tr:hover td{background:var(--surf3)}
+
+/* FOLLOW-UP */
+.followup-strip{padding:11px 16px;background:var(--surf);border:1px solid var(--bd);border-top:none;border-radius:0 0 10px 10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.fu-lbl{font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--dim);font-weight:700;margin-right:4px}
+.fu-btn{padding:5px 11px;background:var(--surf2);border:1px solid var(--bd2);border-radius:5px;font-size:11px;color:var(--silver);cursor:pointer;transition:all .18s;font-family:var(--fbd)}
+.fu-btn:hover{border-color:var(--accent);color:var(--white);background:var(--glow)}
+
+.err-card{padding:14px 16px;background:rgba(232,64,96,.06);border:1px solid rgba(232,64,96,.25);border-radius:8px;color:#e84060;font-size:12px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-ring">BMW</div>
+    <div class="logo-name">INTEL<span>HUB</span></div>
+  </div>
+  <div class="hd"></div>
+  <div class="hdr-sub">Conversational BI Dashboard</div>
+  <div class="hdr-right">
+    <div class="status"><div class="sdot" id="sdot"></div><span id="status-txt">CONNECTING…</span></div>
+    <button class="btn-hdr btn-pdf no-print" id="pdfBtn" onclick="window.print()" style="display:none">⬇ EXPORT PDF</button>
+    <button class="btn-hdr btn-reset no-print" onclick="clearAll()">⟳ RESET</button>
+  </div>
+</header>
+
+<div class="body">
+  <aside>
+    <div class="sb-sec">
+      <div class="sb-lbl">Quick Queries</div>
+      <div class="qqs">
+        <button class="qq" onclick="sq('Show vehicle count and average price by model')">📊 Count & price by model</button>
+        <button class="qq" onclick="sq('Analyze sales by fuel type and region distribution')">⛽ Fuel type vs region</button>
+        <button class="qq" onclick="sq('Revenue trend by year and quarter for sold vehicles')">📈 Revenue by year & quarter</button>
+        <button class="qq" onclick="sq('Top 10 models by average price with inventory count')">🏆 Top models by price</button>
+        <button class="qq" onclick="sq('Inventory status breakdown across all regions')">🗺️ Status by region</button>
+        <button class="qq" onclick="sq('Price vs mileage relationship across categories')">🔵 Price vs mileage</button>
+        <button class="qq" onclick="sq('Available electric vehicles count by model')">⚡ EV analysis</button>
+      </div>
+    </div>
+    <div class="chat-scroll" id="chatScroll">
+      <div style="text-align:center;color:var(--dim);font-size:11px;padding:20px 0;line-height:1.9">
+        Upload your CSV to begin.<br>Each query generates 3 charts.
+      </div>
+    </div>
+    <div class="input-area no-print">
+      <div class="iw">
+        <textarea id="qInput" placeholder="e.g. Show revenue by region for SUVs in 2023…" onkeydown="handleKey(event)"></textarea>
+        <button class="send" id="sendBtn" onclick="handleQuery()">
+          <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+        </button>
+      </div>
+      <div class="hint">↵ Send · Shift+↵ New line</div>
+    </div>
+  </aside>
+
+  <main id="mainArea">
+    <div id="upload-zone"
+      onclick="document.getElementById('file-input').click()"
+      ondragover="dov(event)" ondragleave="dol()" ondrop="ddr(event)">
+      <input type="file" id="file-input" accept=".csv" onchange="uploadFile(this.files[0])">
+      <div class="uz-icon">📂</div>
+      <div class="uz-title">UPLOAD YOUR DATA</div>
+      <div class="uz-sub">Drag & drop your BMW Vehicle Inventory CSV here, or click to browse.<br>Any CSV file is instantly queryable in plain English.</div>
+      <button class="uz-btn" onclick="event.stopPropagation();document.getElementById('file-input').click()">Choose CSV File</button>
+    </div>
+
+    <div id="schema-bar"><span class="sch-lbl">Schema</span><div id="schema-tags"></div></div>
+
+    <div id="kpi-row">
+      <div class="kpi"><div class="kpi-lbl">Total Records</div><div class="kpi-val" id="k1">—</div><div class="kpi-sub">In database</div></div>
+      <div class="kpi"><div class="kpi-lbl">Dashboards Made</div><div class="kpi-val" id="k2">0</div><div class="kpi-sub">This session</div></div>
+      <div class="kpi"><div class="kpi-lbl">Active Table</div><div class="kpi-val" id="k3" style="font-size:15px;margin-top:3px">—</div><div class="kpi-sub">Loaded dataset</div></div>
+      <div class="kpi"><div class="kpi-lbl">Columns</div><div class="kpi-val" id="k4">—</div><div class="kpi-sub">Available fields</div></div>
+    </div>
+
+    <div id="welcome" class="hidden">
+      <div class="w-icon">📡</div>
+      <div class="w-title">READY FOR QUERIES</div>
+      <div class="w-sub">Data loaded. Every question generates a full dashboard with 3 charts + AI insights + suggested follow-ups.</div>
+    </div>
+
+    <div id="loading">
+      <div class="spin"></div>
+      <div class="load-txt">Generating Dashboard…</div>
+      <div class="load-steps">
+        <div class="ls" id="ls1">◦ Sending to Groq AI…</div>
+        <div class="ls" id="ls2">◦ Generating 3 SQL queries…</div>
+        <div class="ls" id="ls3">◦ Executing against database…</div>
+        <div class="ls" id="ls4">◦ Rendering charts…</div>
+      </div>
+    </div>
+
+    <div id="cards"></div>
+  </main>
+</div>
+
+<script>
+const API='http://localhost:8000';
+let dashCount=0, history=[];
+
+async function checkHealth(){
+  try{
+    const r=await fetch(`${API}/api/health`); const d=await r.json();
+    if(d.has_data){
+      document.getElementById('sdot').className='sdot live';
+      document.getElementById('status-txt').textContent='CONNECTED · DATA READY';
+      const schema=await (await fetch(`${API}/api/schema`)).json();
+      showSchemaUI(schema);
+    } else {
+      document.getElementById('status-txt').textContent='AWAITING DATA UPLOAD';
+    }
+  } catch { document.getElementById('status-txt').textContent='SERVER OFFLINE — run: uvicorn main:app --reload'; }
+}
+checkHealth();
+
+function dov(e){e.preventDefault();document.getElementById('upload-zone').classList.add('drag')}
+function dol(){document.getElementById('upload-zone').classList.remove('drag')}
+function ddr(e){e.preventDefault();dol();const f=e.dataTransfer.files[0];if(f)uploadFile(f)}
+
+async function uploadFile(file){
+  if(!file)return;
+  const uz=document.getElementById('upload-zone');
+  uz.innerHTML=`<div class="spin"></div><div style="color:var(--silver);font-size:12px;letter-spacing:2px;text-transform:uppercase;margin-top:10px">Loading ${file.name}…</div>`;
+  const fd=new FormData(); fd.append('file',file);
+  try{
+    const r=await fetch(`${API}/api/upload`,{method:'POST',body:fd}); const d=await r.json();
+    if(!r.ok) throw new Error(d.detail||'Upload failed');
+    uz.classList.add('hidden');
+    showSchemaUI(d.schema);
+    addMsg('ai',`✅ <strong>${file.name}</strong> loaded — ${d.row_count.toLocaleString()} rows · ${d.columns.length} columns. Ask your first question!`);
+  } catch(err){
+    uz.innerHTML=`<div class="uz-icon">⚠️</div><div class="uz-title" style="color:var(--danger)">Upload Failed</div><div class="uz-sub">${err.message}</div><button class="uz-btn" onclick="location.reload()">Try Again</button>`;
+  }
+}
+
+function showSchemaUI(schema){
+  const tbl=Object.keys(schema)[0]; const info=schema[tbl];
+  document.getElementById('k1').textContent=info.row_count.toLocaleString();
+  document.getElementById('k3').textContent=tbl.length>13?tbl.slice(0,13)+'…':tbl;
+  document.getElementById('k4').textContent=info.columns.length;
+  document.getElementById('kpi-row').classList.add('vis');
+  document.getElementById('schema-tags').innerHTML=`<span class="stag tbl">📋 ${tbl}</span> `+info.columns.map(c=>`<span class="stag">${c.name}</span>`).join('');
+  document.getElementById('schema-bar').classList.add('vis');
+  document.getElementById('status-txt').textContent=`LIVE · ${info.row_count.toLocaleString()} ROWS`;
+  document.getElementById('sdot').className='sdot live';
+  document.getElementById('welcome').classList.remove('hidden');
+}
+
+function sq(t){document.getElementById('qInput').value=t;document.getElementById('qInput').focus()}
+function handleKey(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();handleQuery()}}
+
+let lt;
+function startLoad(){
+  const s=['ls1','ls2','ls3','ls4']; let i=0;
+  s.forEach(id=>document.getElementById(id).className='ls');
+  lt=setInterval(()=>{if(i<s.length){document.getElementById(s[i]).className='ls active';i++}},650);
+}
+function stopLoad(){clearInterval(lt);['ls1','ls2','ls3','ls4'].forEach(id=>document.getElementById(id).className='ls')}
+
+async function handleQuery(){
+  const inp=document.getElementById('qInput'); const q=inp.value.trim(); if(!q)return;
+  const btn=document.getElementById('sendBtn'); btn.disabled=true; inp.value='';
+  addMsg('user',q);
+  document.getElementById('welcome').classList.add('hidden');
+  document.getElementById('loading').classList.add('on');
+  startLoad();
+  try{
+    const res=await fetch(`${API}/api/dashboard`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:q,history})});
+    const d=await res.json();
+    document.getElementById('loading').classList.remove('on'); stopLoad();
+    if(!res.ok){addMsg('err',`⚠️ ${d.detail||res.status}`);return}
+    if(d.error){addMsg('err',`⚠️ ${d.error}`);history.push({role:'user',content:q});history.push({role:'assistant',content:`Error: ${d.error}`});return}
+    renderDashboard(d);
+    dashCount++; document.getElementById('k2').textContent=dashCount;
+    document.getElementById('pdfBtn').style.display='';
+    const good=d.charts.filter(c=>!c.error).length;
+    addMsg('ai',`✅ <strong>${d.dashboard_title}</strong> — ${good} chart${good!==1?'s':''} generated`);
+    history.push({role:'user',content:q});
+    history.push({role:'assistant',content:`Dashboard: ${d.dashboard_title}. Charts: ${d.charts.map(c=>c.spec?.title||'').join(', ')}`});
+  } catch(err){
+    document.getElementById('loading').classList.remove('on'); stopLoad();
+    addMsg('err',`❌ ${err.message}. Backend running? → uvicorn main:app --reload`);
+  } finally{
+    btn.disabled=false; inp.focus();
+    setTimeout(()=>document.getElementById('mainArea').scrollTop=99999,100);
+  }
+}
+
+const PAL=['#1c69d4','#00d49c','#f0a030','#e84060','#7060e0','#00b8d4','#ff6b35','#28c76f','#f7b731','#ea5455'];
+
+function fmt(v,ip){
+  if(ip){if(v>=1e6)return'$'+(v/1e6).toFixed(2)+'M';if(v>=1e3)return'$'+(v/1e3).toFixed(1)+'K';return'$'+Math.round(v).toLocaleString()}
+  if(v>=1e6)return(v/1e6).toFixed(1)+'M';if(v>=1e3)return(v/1e3).toFixed(1)+'K';
+  return Number(v).toLocaleString(undefined,{maximumFractionDigits:2});
+}
+function ip(s){const t=((s.y_label||'')+(s.y_axis||'')+(s.title||'')).toLowerCase();return t.includes('price')||t.includes('revenue')||t.includes('$')||t.includes('cost')||t.includes('amount')}
+
+function renderDashboard(resp){
+  const sec=document.createElement('div'); sec.className='dash-section';
+  const hd=document.createElement('div'); hd.className='dash-header';
+  hd.innerHTML=`<div><div class="dash-title">📊 ${resp.dashboard_title}</div><div class="dash-meta">${resp.charts.filter(c=>!c.error).length} CHARTS GENERATED · QUERY: "${resp.query}"</div></div>`;
+  sec.appendChild(hd);
+  const grid=document.createElement('div');
+  const valid=resp.charts.filter(c=>!c.error);
+  grid.className='chart-grid'+(valid.length===1?' single':valid.length===3?' triple':'');
+  sec.appendChild(grid);
+  resp.charts.forEach((ch,i)=>{
+    if(ch.error){const ec=document.createElement('div');ec.className='err-card';ec.style.gridColumn='1/-1';ec.textContent=`⚠️ Chart ${i+1}: ${ch.error}`;grid.appendChild(ec);return}
+    grid.appendChild(buildCard(ch,i));
+  });
+  if(resp.follow_up&&resp.follow_up.length){
+    const fu=document.createElement('div'); fu.className='followup-strip no-print';
+    fu.innerHTML=`<span class="fu-lbl">💡 Try next</span>`+resp.follow_up.map(q=>`<button class="fu-btn" onclick="sq(${JSON.stringify(q).replace(/"/g,'&quot;')})">${q}</button>`).join('');
+    sec.appendChild(fu);
+  }
+  document.getElementById('cards').appendChild(sec);
+}
+
+function buildCard(ch,idx){
+  const spec=ch.spec||{}; const pd=ch.data||{}; const price=ip(spec);
+  const cid='c'+Date.now()+idx+Math.random().toString(36).slice(2);
+  const card=document.createElement('div'); card.className='dash-card';
+  let body='';
+  if(pd.type==='kpi'){
+    body=`<div class="kpi-big"><div class="kpi-big-val">${fmt(pd.value,price)}</div><div class="kpi-big-lbl">${pd.label||spec.title}</div></div>`;
+  } else if(pd.type==='table'){
+    body=`<div class="tbl-wrap"><table class="dtable"><thead><tr>${pd.columns.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${pd.rows.map(r=>`<tr>${r.map(v=>`<td>${v??'—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  } else {
+    body=`<div class="chart-wrap"><canvas id="${cid}"></canvas></div>`;
+  }
+  card.innerHTML=`<div class="card-hd"><div class="card-title">${spec.title||'Chart'}</div><div class="card-badge">${(pd.type||'chart').toUpperCase()}</div></div><div class="card-body">${body}<div class="insight">💡 ${spec.insight||'Chart generated.'}</div></div>`;
+
+  if(pd.type!=='kpi'&&pd.type!=='table'){
+    setTimeout(()=>{
+      const ctx=document.getElementById(cid); if(!ctx)return;
+      const isPie=pd.type==='pie'||pd.type==='doughnut';
+      const tt={backgroundColor:'#0c0c1e',borderColor:'#1a1a38',borderWidth:1,titleColor:'#e2e2f2',bodyColor:'#9090b8',padding:10,cornerRadius:6};
+      if(pd.type==='scatter'){
+        new Chart(ctx,{type:'scatter',data:{datasets:[{label:'Points',data:pd.points,backgroundColor:PAL[0]+'70',borderColor:PAL[0],borderWidth:1,pointRadius:4,pointHoverRadius:7}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:600},plugins:{legend:{display:false},tooltip:{...tt,callbacks:{label:c=>` ${pd.x_col}: ${Number(c.parsed.x).toLocaleString()}  ·  ${pd.y_col}: ${fmt(c.parsed.y,price)}`}}},scales:{x:{grid:{color:'#1a1a38'},ticks:{color:'#9090b8',font:{size:10}},title:{display:true,text:spec.x_label||pd.x_col,color:'#484878',font:{size:10}}},y:{grid:{color:'#1a1a38'},ticks:{color:'#9090b8',font:{size:10},callback:v=>fmt(v,price)},title:{display:true,text:spec.y_label||pd.y_col,color:'#484878',font:{size:10}}}}}}); return;
+      }
+      new Chart(ctx,{
+        type:pd.type==='doughnut'?'doughnut':pd.type==='pie'?'pie':pd.type,
+        data:{labels:pd.labels,datasets:[{label:spec.y_label||'Value',data:pd.values,backgroundColor:isPie?PAL.slice(0,pd.labels.length).map(c=>c+'bb'):PAL[idx%PAL.length]+'99',borderColor:isPie?PAL.slice(0,pd.labels.length):PAL[idx%PAL.length],borderWidth:1.5,borderRadius:pd.type==='bar'?5:0,fill:pd.type==='line',tension:.4,pointBackgroundColor:PAL[0],pointRadius:4,pointHoverRadius:7}]},
+        options:{responsive:true,maintainAspectRatio:false,animation:{duration:700,easing:'easeInOutQuart'},plugins:{legend:{display:isPie,position:'right',labels:{color:'#9090b8',font:{size:10,family:'Barlow'},padding:10,boxWidth:10}},tooltip:{...tt,callbacks:{label:c=>{const v=isPie?c.parsed:c.parsed.y;return' '+fmt(v,price)}}}},scales:isPie?{}:{x:{grid:{color:'#1a1a38'},ticks:{color:'#9090b8',font:{size:10,family:'Barlow'},maxRotation:35},title:{display:!!spec.x_label,text:spec.x_label,color:'#484878',font:{size:10}}},y:{grid:{color:'#1a1a38'},ticks:{color:'#9090b8',font:{size:10,family:'Barlow'},callback:v=>fmt(v,price)},title:{display:!!spec.y_label,text:spec.y_label,color:'#484878',font:{size:10}}}}}
+      });
+    },80+idx*50);
+  }
+  return card;
+}
+
+function addMsg(role,html){
+  const el=document.createElement('div'); el.className=`cm ${role}`;
+  el.innerHTML=`<div class="cm-lbl">${role==='user'?'YOU':role==='err'?'ERROR':'INTEL AI'}</div>${html}`;
+  const sc=document.getElementById('chatScroll'); sc.appendChild(el); sc.scrollTop=sc.scrollHeight;
+}
+
+function clearAll(){
+  document.getElementById('cards').innerHTML='';
+  document.getElementById('welcome').classList.remove('hidden');
+  document.getElementById('chatScroll').innerHTML='<div style="text-align:center;color:var(--dim);font-size:11px;padding:20px 0;line-height:1.9">Dashboard cleared.<br>Ask a new question.</div>';
+  document.getElementById('pdfBtn').style.display='none';
+  history=[]; dashCount=0; document.getElementById('k2').textContent='0';
+}
+</script>
+</body>
+</html>
